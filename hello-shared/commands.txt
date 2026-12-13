@@ -1,0 +1,45 @@
+# Reproduction commands, run from the hello-shared/ directory, in Bash.
+# Host: Ubuntu 22.04 x86_64. Toolchain: Bootlin aarch64--glibc--stable-2024.05-1 (GCC 13.3.0).
+
+# --- 1. Environment setup ---
+# Download and extract the Bootlin toolchain (skip if already on PATH):
+wget https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/aarch64--glibc--stable-2024.05-1.tar.xz
+tar -xf aarch64--glibc--stable-2024.05-1.tar.xz
+export PATH="$PWD/aarch64--glibc--stable-2024.05-1/bin:$PATH"
+# (If the toolchain is already extracted elsewhere, export its bin/ directory instead.)
+export CROSS_COMPILE=aarch64-linux-
+
+# --- 2. Clean build with log ---
+{
+    printf 'CROSS_COMPILE=%s\n' "$CROSS_COMPILE"
+    "${CROSS_COMPILE}gcc" --version &&
+    make clean &&
+    make
+} 2>&1 | tee build.log
+build_status=${PIPESTATUS[0]}
+printf 'Build exit status: %d\n' "$build_status" | tee -a build.log
+
+# --- 3. Architecture of both artifacts ---
+file hello libmessage.so
+
+# --- 4. Dynamic linkage inspection ---
+# NEEDED entries and runtime search path (RUNPATH) of the executable
+"${CROSS_COMPILE}readelf" -d hello | grep -E "NEEDED|RPATH|RUNPATH"
+# NEEDED entries of the library (C library dependency)
+"${CROSS_COMPILE}readelf" -d libmessage.so | grep NEEDED
+# print_message is UNDEFINED in hello...
+"${CROSS_COMPILE}readelf" -s hello | grep print_message
+# ...and DEFINED in libmessage.so; also shows the libc symbol it imports (puts)
+"${CROSS_COMPILE}readelf" -s libmessage.so | grep -E "print_message|puts|printf"
+
+# =====================================================================
+# OPTIONAL (not run by the automated verifier): execution on AArch64
+# =====================================================================
+# On a Raspberry Pi 4 / AArch64 machine (copy both files to the same directory):
+#   scp hello libmessage.so user@target:/tmp/hw1/
+#   ssh user@target 'cd /tmp/hw1 && ./hello'
+# Expected output: Hello from a shared library!
+#
+# Alternative on an x86_64 host with qemu-user (used by the author, no board):
+#   export QEMU_LD_PREFIX="$PWD/aarch64--glibc--stable-2024.05-1/aarch64-buildroot-linux-gnu/sysroot"
+#   qemu-aarch64 ./hello

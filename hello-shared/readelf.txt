@@ -1,0 +1,17 @@
+$ aarch64-linux-readelf -d hello | grep -E "NEEDED|RPATH|RUNPATH"
+ 0x0000000000000001 (NEEDED)             Shared library: [libmessage.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+
+$ aarch64-linux-readelf -d libmessage.so | grep NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+
+$ aarch64-linux-readelf -s hello | grep print_message
+     6: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND print_message
+    75: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND print_message
+
+$ aarch64-linux-readelf -s libmessage.so | grep -E "print_message|puts|printf"
+     6: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND puts@GLIBC_2.17 (2)
+     8: 00000000000005d0    12 FUNC    GLOBAL DEFAULT   11 print_message
+    63: 00000000000005d0    12 FUNC    GLOBAL DEFAULT   11 print_message
+    65: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND puts@GLIBC_2.17
